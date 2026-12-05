@@ -1,0 +1,8 @@
+build/
+Payload/
+ShengGui.ipa
+xcuserdata/
+.DS_Store
+Resources/Assets.xcassets/AppIcon.appiconset/*.png
+Info.plist
+ShengGui.xcodeproj/

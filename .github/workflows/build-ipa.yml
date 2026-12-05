@@ -1,0 +1,68 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate app icon
+        run: python3 tools/make_icon.py
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project ShengGui.xcodeproj \
+            -scheme ShengGui \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload ShengGui.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ShengGui.app Payload/
+          zip -qry ShengGui.ipa Payload
+          ls -lh ShengGui.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShengGui-ipa
+          path: ShengGui.ipa
+          retention-days: 90
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: 声轨 iOS 安装包 v1.0.${{ github.run_number }}
+          body: |
+            未签名 ipa，需用 Sideloadly / AltStore 登录 Apple ID 自签后安装。
+            免费签名 7 天有效，过期重新签一次即可。
+          files: ShengGui.ipa
+          draft: false
+          prerelease: false
